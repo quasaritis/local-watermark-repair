@@ -21,8 +21,15 @@ if __name__ == '__main__' and (len(sys.argv) == 1 or sys.argv[1] == 'invisible')
 
 import cv2
 import numpy as np
-import torch
-import torch.nn.functional as F
+try:
+    import torch
+    import torch.nn.functional as F
+except ImportError:
+    torch = None
+
+
+def has_cuda():
+    return torch is not None and torch.cuda.is_available()
 
 VIDEOS = {'.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v'}
 
@@ -156,7 +163,7 @@ def select_region(frame, device):
 def make_mask(frame, mask=None, rect=None, device="auto"):
     if mask is None and rect is None:
         if device == "auto":
-            device = "cuda" if torch.cuda.is_available() else "cpu"
+            device = "cuda" if has_cuda() else "cpu"
         return select_region(frame, device)
     h, w = frame.shape[:2]
     if mask is not None:
@@ -195,7 +202,6 @@ class Repair:
                     if known.all().item():
                         break
 
-    @torch.inference_mode()
     def __call__(self, frame):
         patch = frame[self.crop]
         if self.device == 'cpu':
@@ -220,7 +226,7 @@ class Repair:
 
 
 def video_file(src, dest, device, mask, rect, fps):
-    ffmpeg = shutil.which('ffmpeg')
+    ffmpeg = str(Path(sys._MEIPASS) / 'ffmpeg.exe') if getattr(sys, 'frozen', False) else shutil.which('ffmpeg')
     if not ffmpeg:
         import imageio_ffmpeg
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
@@ -244,7 +250,8 @@ def video_file(src, dest, device, mask, rect, fps):
                 raise ValueError('FPS must be positive')
             args.extend(['-r', str(fps)])
         count = 0
-        with subprocess.Popen(args + [str(dest)], stdin=subprocess.PIPE) as proc:
+        with subprocess.Popen(args + [str(dest)], stdin=subprocess.PIPE,
+                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)) as proc:
             while ok:
                 proc.stdin.write(memoryview(repair(frame)))
                 count += 1
@@ -265,13 +272,13 @@ class SmartWatermarkRemover:
     def __init__(self, model_dir=None, model_type='auto', *, device='auto', mask=None, rect=None):
         if device not in ('auto', 'cpu', 'cuda'):
             raise ValueError('Device must be auto, cpu or cuda')
-        self.device = ('cuda' if torch.cuda.is_available() else 'cpu') if device == 'auto' else device
+        self.device = ('cuda' if has_cuda() else 'cpu') if device == 'auto' else device
         self.mask, self.rect = mask, rect
         self.model_type = model_type
 
     def load_models(self):
         if self.device == 'cuda':
-            if not torch.cuda.is_available():
+            if not has_cuda():
                 raise RuntimeError('CUDA unavailable. Install CUDA-enabled PyTorch or use --device cpu')
             torch.ones(1, device='cuda').sum().item()
             return torch.cuda.get_device_name()
@@ -371,7 +378,8 @@ def main():
         group.add_argument('--rect', nargs=4, type=int, metavar=('X','Y','WIDTH','HEIGHT'))
     args = parser.parse_args()
     if args.command == 'doctor':
-        print('PyTorch', torch.__version__, 'CUDA', torch.version.cuda)
+        if torch is not None:
+            print('PyTorch', torch.__version__, 'CUDA', torch.version.cuda)
         print('Device:', SmartWatermarkRemover().load_models())
         return
     app = SmartWatermarkRemover(device='cpu' if args.method == 'openinpaint' else args.device,

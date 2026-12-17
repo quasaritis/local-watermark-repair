@@ -1,4 +1,38 @@
-# Local watermark repair for Windows
+# Local Watermark Repair
+
+[**Download the Windows x64 app**](https://github.com/quasaritis/local-watermark-repair/releases/latest/download/LocalWatermarkRepair.exe) · [Release notes and checksum](https://github.com/quasaritis/local-watermark-repair/releases/latest)
+
+Run **LocalWatermarkRepair.exe** on Windows 10 or 11 x64. No Python installation, command prompt or administrator access is needed. The first launch can take a few seconds while the app unpacks. The executable is unsigned.
+
+## Repair a visible mark
+
+1. Choose **Open file** or drop a photo or video onto the EXE in File Explorer.
+2. In **Visible marks**, brush over just the logo or text. Right-click to erase. **Ctrl+Z** undoes a stroke.
+3. Choose **Preview repair**. Hold **Space** to compare with the original.
+4. Select **Save a copy** and choose a new PNG or MP4 filename. The source stays untouched.
+
+The CPU option works offline. Photos and videos stay on your computer. The app fills selected pixels from the surrounding area. Large marks or busy backgrounds may leave artifacts. A selection may cover up to 10% of the frame. The first-frame video mask stays fixed throughout the clip. The output uses a constant frame rate with AAC audio if present.
+
+## Optional NVIDIA features
+
+Choose **NVIDIA GPU** for visible repair or **SynthID lab** for experimental image-only processing. On first use, confirm the download in the app. It prepares a private runtime under `%LOCALAPPDATA%\LocalWatermarkRepair\v1`. No changes to your system Python are needed.
+
+- Allow about 3.5 GB of downloads for NVIDIA processing and another 2.9 GB for SynthID lab. Keep 20 GB of disk space free during setup.
+- Use a compatible NVIDIA card and a driver supporting CUDA 12.8 or newer. The local image experiment was developed on a 6 GB RTX 3050 Laptop GPU.
+- Components come from Python.org, PyPI, PyTorch and Hugging Face. Model licenses apply separately. Only the components are downloaded. No media is uploaded for processing.
+- **SynthID removal is unverified.** This is an image reconstruction experiment, not a detector. It can change texture and facial details. The stronger setting increases that risk. See the verification notes below.
+
+## Build the EXE from source
+
+Use a fresh Windows x64 Python 3.12 environment with Tk. Run these commands in the repository folder.
+
+    python -m venv .venv
+    .venv\Scripts\python.exe -m pip install -r requirements-build.txt
+    .venv\Scripts\python.exe build_windows.py
+
+The build produces `dist/LocalWatermarkRepair.exe` and runs its offline self-test. Run `LocalWatermarkRepair.exe --self-test` to check the brush, undo, preview, photo and video exports and decoded audio. After GPU setup, `--test-installed-gpu` exercises visible repair through the installed NVIDIA engine. On failure, inspect `%TEMP%\LocalWatermarkRepair-test.log`. Third-party notices ship with the release.
+
+## Python launchers and command line
 
 Repair selected visible overlays in photos and videos, or experiment with an invisible image watermark workflow. Processing runs locally. Use media you own or have permission to edit.
 
@@ -33,7 +67,7 @@ This uses an NVIDIA GPU for Stable Diffusion 1.5 and Canny ControlNet and the CP
 
 The program cannot detect SynthID. A saved image only means processing finished. To test externally, compare the original and the candidate separately in Gemini using https://support.google.com/gemini/answer/16722517 . Check the SynthID result specifically. A negative result without a positive original is inconclusive. External verification uploads your photo to Google.
 
-## Installation on another machine
+## Python source installation for the experimental workflow
 
 Install Python 3.12 with CUDA-enabled torch and matching torchvision. Run Setup.cmd. It uses a local .gpu virtual environment with access to system packages, checks CUDA and downloads about 2.9 GB of pinned model files. Only the code is in the ZIP. Model licenses apply separately.
 

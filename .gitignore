@@ -21,3 +21,8 @@ models/
 *.mkv
 *.webm
 *.zip
+
+build/
+dist/
+*.spec
+THIRD-PARTY.txt
